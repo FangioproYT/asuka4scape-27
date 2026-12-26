@@ -1,4 +1,4 @@
-name: Build asuka4scape SPTMRace IPA
+name: Build SPTMRace IPA (direct xcrun, no Theos)
 on:
   workflow_dispatch:
   push:
@@ -6,35 +6,38 @@ on:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Cache Theos
-        uses: actions/cache@v4
-        with:
-          path: ~/theos
-          key: theos-v1
-      - name: Install Theos + ldid
+
+      - name: Select Xcode 26.3
         run: |
-          brew install ldid || true
-          export THEOS=$HOME/theos
-          if [ ! -d "$THEOS/.git" ]; then
-            git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
-          fi
-          echo "THEOS=$THEOS" >> $GITHUB_ENV
-          echo "$THEOS/bin" >> $GITHUB_PATH
-      - name: Build
+          for v in 26.3 26.2 26.1 26.0; do
+            for p in /Applications/Xcode_${v}.app /Applications/Xcode_${v}.0.app; do
+              if [ -d "$p" ]; then sudo xcode-select -s "$p"; break 2; fi
+            done
+          done
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Build SPTMRace.app unsigned
         run: |
-          make clean || true
-          make
-          APP=$(find .theos -name "SPTMRace.app" -type d | head -1)
-          echo "APP=$APP"
-          cp SPTMRace.plist "$APP/Info.plist"
-          ls -la "$APP"
-          mkdir -p Payload
-          cp -r "$APP" Payload/
+          set -e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p Payload/SPTMRace.app
+          xcrun --sdk iphoneos clang++ -arch arm64 -miphoneos-version-min=14.0 \
+            -isysroot "$SDK" -fobjc-arc -fobjc-weak -O2 -Wno-error \
+            -framework UIKit -framework Foundation -framework IOKit \
+            -o Payload/SPTMRace.app/SPTMRace Main.mm ASUKAViewController.mm ASUKAExploit.mm
+          cp SPTMRace.plist Payload/SPTMRace.app/Info.plist
+          printf 'APPL????' > Payload/SPTMRace.app/PkgInfo
+          ls -la Payload/SPTMRace.app
+
+      - name: Package IPA
+        run: |
           zip -qry SPTMRace-unsigned.ipa Payload
           ls -lh SPTMRace-unsigned.ipa
+
       - uses: actions/upload-artifact@v4
         with:
           name: SPTMRace-unsigned-ipa
