@@ -9,11 +9,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Theos
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-v1
       - name: Install Theos + ldid
         run: |
           brew install ldid || true
           export THEOS=$HOME/theos
-          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          if [ ! -d "$THEOS/.git" ]; then
+            git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          fi
           echo "THEOS=$THEOS" >> $GITHUB_ENV
           echo "$THEOS/bin" >> $GITHUB_PATH
       - name: Build
