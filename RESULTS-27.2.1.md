@@ -37,6 +37,31 @@ thread, so this run alone is weak evidence.
 [!] Stopping before tfp0 phases (no KASLR slide)
 ```
 
+## Phase 2b — read-only executable (r-x) code page patched via SPTM race
+
+Added after the strict Phase 2. An anonymous page is filled with
+`mov w0,#111; ret` and protected `r-x`. The proven READ/RW race threads run on
+it; while `vm_region` reports READ-only, `mach_vm_write` writes new code
+(`mov w0,#222; ret`). The patch is verified by reading the page bytes back
+(no execution: on 27.2.1 TXM kills any jump into an anonymous executable page
+with CODESIGNING `Invalid Page`, even an unpatched one — crash reports
+`SPTMRace-2026-12-26-170643.ips` / `165909.ips` confirm this).
+
+```
+[Phase 2b] SPTM race on read-only executable page (W^X)...
+[Phase 2b] before=111, RO-window attempts=5334, vm_write successes=1498, race-confirmed=54, faults=0
+[Phase 2b] RX code page bytes now match new code: 1 (read-only executable page PATCHED via SPTM race)
+[Phase 3] Kernel read CONFIRMED - osversion: 24B156
+```
+
+A second full chain in the same log run (app ran the chain twice) gave:
+
+```
+[Phase 2] RO-window attempts: 1512, vm_write successes: 500, race-confirmed (RO before+after): 40, faults: 0
+[Phase 2b] RO-window attempts=6926, vm_write successes=2468, race-confirmed=114, faults=0
+[Phase 2b] RX code page bytes now match new code: 1
+```
+
 ## Conclusion
 
 - On iOS 27.2.1 build 24B156 (A15), **8 / 828 read-only-window attempts (≈1%)**
