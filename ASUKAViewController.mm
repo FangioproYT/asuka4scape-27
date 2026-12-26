@@ -39,6 +39,18 @@
     [self setupUI];
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    static BOOL started = NO;
+    if (!started) {
+        started = YES;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [self.exploit runFullChain];
+        });
+    }
+}
+
 - (void)setupUI {
     CGRect screen = self.view.bounds;
     UILabel *title = [[UILabel alloc] init];

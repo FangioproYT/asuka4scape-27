@@ -1,0 +1,35 @@
+name: Build asuka4scape SPTMRace IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Theos + ldid
+        run: |
+          brew install ldid || true
+          export THEOS=$HOME/theos
+          git clone --depth 1 --recursive https://github.com/theos/theos.git "$THEOS"
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "$THEOS/bin" >> $GITHUB_PATH
+      - name: Build
+        run: |
+          make clean || true
+          make
+          APP=$(find .theos -name "SPTMRace.app" -type d | head -1)
+          echo "APP=$APP"
+          cp SPTMRace.plist "$APP/Info.plist"
+          ls -la "$APP"
+          mkdir -p Payload
+          cp -r "$APP" Payload/
+          zip -qry SPTMRace-unsigned.ipa Payload
+          ls -lh SPTMRace-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SPTMRace-unsigned-ipa
+          path: SPTMRace-unsigned.ipa
+          if-no-files-found: error
